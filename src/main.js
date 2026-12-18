@@ -79,6 +79,9 @@ class App {
     if (name === 'music') {
       this.audio.refreshMusic();
     }
+    if (name === 'music' || name === 'sound') {
+      this.audio.applySession();
+    }
   }
 
   saveSettings() {
@@ -169,6 +172,7 @@ class App {
       this.screen.pointerMove?.(p, e);
     });
     c.addEventListener('pointerup', e => {
+      this.audio.unlock();
       const p = track(e);
       this.screen.pointerUp?.(p, e);
       if (e.pointerType === 'touch') {
@@ -183,6 +187,8 @@ class App {
         this.mouse.inside = false;
       }
     });
+    // Touch activates audio on touchend, which also covers taps outside the canvas.
+    addEventListener('touchend', () => this.audio.unlock(), {passive: true});
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener(
       'wheel',

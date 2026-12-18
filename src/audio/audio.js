@@ -32,10 +32,14 @@ export class Audio {
     this.lastPlayed = new Map();
   }
 
+  // Browsers start audio only from a user activation, which for touch is lifting
+  // the finger (touchend or pointerup), not touching down. Callers invoke this
+  // from every input event, and it is cheap once the context is running.
   unlock() {
     if (this.ctx == null) {
       const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
       if (!AC) return;
+      this.applySession();
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.7;
@@ -66,8 +70,24 @@ export class Audio {
         this.playSong(s);
       }
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    // iOS also reports 'interrupted', e.g. after a call or a trip to the home screen.
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume()?.catch(() => {});
+      // iOS Safari starts the output only once something plays inside the gesture.
+      const blip = this.ctx.createBufferSource();
+      blip.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      blip.connect(this.ctx.destination);
+      blip.start();
+    }
+  }
+
+  // iOS mutes Web Audio while the ring/silent switch is on silent, unless the page
+  // claims a playback session as a video player does. That pauses other apps'
+  // audio, so the game claims it only while its sound or music is on.
+  applySession() {
+    const session = globalThis.navigator?.audioSession;
+    if (session != null) {
+      session.type = this.settings.sound || this.settings.music ? 'playback' : 'ambient';
     }
   }
 
