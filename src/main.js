@@ -180,7 +180,7 @@ class App {
       }
     });
     c.addEventListener('pointercancel', e => {
-      this.screen.pointerUp?.(track(e), e);
+      this.screen.pointerCancel?.(track(e), e);
     });
     c.addEventListener('pointerleave', e => {
       if (e.pointerType !== 'touch') {

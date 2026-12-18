@@ -12,6 +12,11 @@ const RATE_REPEAT_MS = 70;
 const RATE_DELAY_MS = 320;
 const NUKE_CONFIRM_MS = 2000;
 const END_DELAY_MS = 1600;
+// How far a finger may slide, in CSS pixels, before a tap turns into a scroll.
+const TOUCH_SLOP_PX = 12;
+const MOUSE_SLOP_PX = 6;
+// How far around a fingertip to look for a creature, in game pixels.
+const TOUCH_REACH = 6;
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -423,7 +428,7 @@ export class PlayScreen {
     this.menu = null;
     this.nukeArmedAt = -Infinity;
     this.held = null;
-    this.drag = null;
+    this.pointers = new Map();
     this.hover = null;
     this.pressed = null;
     this.time = 0;
@@ -447,59 +452,96 @@ export class PlayScreen {
         this.openMenu();
         return;
       }
-      if (e.button === 1 || e.button === 2 || touch) {
-        this.drag = {x: p.x, camX: this.camX, moved: false, touch};
-        if (!touch) return;
+      if (touch || e.button === 1 || e.button === 2) {
+        // A touch gives its skill when the finger lifts, unless it slid into a scroll.
+        this.pointers.set(e.pointerId, {
+          view: true,
+          touch,
+          p,
+          startX: e.clientX,
+          x: p.x,
+          camX: this.camX,
+          scrolling: false,
+          target: touch ? this.pickAt(p, TOUCH_REACH).creature : null,
+        });
         return;
       }
-      this.tryAssign(p, false);
+      this.tryAssign(p, 0);
       return;
     }
-    if (p.y >= PANEL.buttonsY) {
+    // Fingers land a little high, so for touch the status row counts as part of the buttons.
+    if (p.y >= (touch ? PANEL.statusY : PANEL.buttonsY)) {
       if (p.x >= PANEL.mapX) {
-        this.drag = {map: true};
+        this.pointers.set(e.pointerId, {map: true});
         this.scrollToMap(p.x);
         return;
       }
       const b = BUTTONS[Math.floor(p.x / PANEL.buttonW)];
-      if (b) this.press(b);
+      if (b) {
+        this.pointers.set(e.pointerId, {button: b});
+        this.press(b);
+      }
     }
   }
 
-  pointerMove(p) {
-    if (this.drag?.map) {
+  pointerMove(p, e) {
+    const t = this.pointers.get(e.pointerId);
+    if (t?.map) {
       this.scrollToMap(p.x);
-    } else if (this.drag) {
-      const dx = p.x - this.drag.x;
-      if (Math.abs(dx) > 3) this.drag.moved = true;
-      if (this.drag.moved) {
-        this.camX = clamp(this.drag.camX - dx * (this.drag.touch ? 1 : 2), 0, Math.max(0, this.game.w - VIEW_W));
+    } else if (t?.view) {
+      if (!t.scrolling && Math.abs(e.clientX - t.startX) > (t.touch ? TOUCH_SLOP_PX : MOUSE_SLOP_PX)) {
+        // Scroll from here, so the view doesn't jump by the slop.
+        t.scrolling = true;
+        t.x = p.x;
+        t.camX = this.camX;
+      }
+      if (t.scrolling) {
+        this.camX = clamp(t.camX - (p.x - t.x) * (t.touch ? 1 : 2), 0, Math.max(0, this.game.w - VIEW_W));
       }
     }
   }
 
-  pointerUp(p) {
-    if (this.drag && this.drag.touch && !this.drag.moved && p.y < VIEW_H) {
-      this.tryAssign(p, true);
+  pointerUp(p, e) {
+    const t = this.release(e);
+    if (t?.view && t.touch && !t.scrolling && !this.menu) {
+      this.tap(t, p);
     }
-    this.drag = null;
-    this.held = null;
-    this.pressed = null;
   }
 
-  tryAssign(p, touch) {
+  // The system took the touch over, e.g. for a screen-edge gesture, so it does nothing.
+  pointerCancel(p, e) {
+    this.release(e);
+  }
+
+  release(e) {
+    const t = this.pointers.get(e.pointerId);
+    this.pointers.delete(e.pointerId);
+    if (t?.button != null) {
+      if (this.pressed === t.button) this.pressed = null;
+      if (this.held?.button === t.button) this.held = null;
+    }
+    return t;
+  }
+
+  // Walkers move on while the finger is down, so the creature under it when it
+  // landed comes first.
+  tap(t, p) {
     const g = this.game;
-    const wx = Math.round(p.x + this.camX);
-    let hit = g.pick(wx, p.y, this.selected);
-    if (touch && !hit.creature) {
-      // Fingers are blunt: look a little further afield.
-      for (const [dx, dy] of [[0, 4], [0, -4], [4, 0], [-4, 0], [5, 5], [-5, 5]]) {
-        hit = g.pick(wx + dx, p.y + dy, this.selected);
-        if (hit.creature) break;
-      }
+    if (t.target != null && g.canAssign(t.target, this.selected)) {
+      g.assign(t.target, this.selected);
+    } else {
+      this.tryAssign(p.y < VIEW_H ? p : t.p, TOUCH_REACH);
     }
+  }
+
+  pickAt(p, reach) {
+    return this.game.pick(Math.round(p.x + this.camX), p.y, this.selected, reach);
+  }
+
+  tryAssign(p, reach) {
+    const hit = this.pickAt(p, reach);
     if (hit.assignable) {
-      g.assign(hit.creature, this.selected);
+      this.game.assign(hit.creature, this.selected);
     } else if (hit.creature) {
       this.app.audio.play('deny');
     }
@@ -517,7 +559,7 @@ export class PlayScreen {
     if (b === 'rateDown' || b === 'rateUp') {
       const d = b === 'rateUp' ? 1 : -1;
       g.setRate(g.rate + d);
-      this.held = {d, next: this.time + RATE_DELAY_MS};
+      this.held = {button: b, d, next: this.time + RATE_DELAY_MS};
       this.app.audio.play('select');
     } else if (SKILLS.includes(b)) {
       this.select(b);
@@ -609,7 +651,7 @@ export class PlayScreen {
     let scroll = 0;
     if (app.keys.has('ArrowLeft') || app.keys.has('a') || app.keys.has('A')) scroll -= 1;
     if (app.keys.has('ArrowRight') || app.keys.has('d') || app.keys.has('D')) scroll += 1;
-    if (m.inside && !m.touch && !this.menu && m.y < VIEW_H && this.drag == null) {
+    if (m.inside && !m.touch && !this.menu && m.y < VIEW_H && this.pointers.size === 0) {
       if (m.x < 4) scroll -= 1;
       if (m.x > VIEW_W - 5) scroll += 1;
     }

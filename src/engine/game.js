@@ -120,7 +120,8 @@ export class Game {
   }
 
   // Finds the creature under a point, preferring ones that can take the skill.
-  pick(px, py, skill) {
+  // `reach` widens the hit box on every side, for fingertips.
+  pick(px, py, skill, reach = 0) {
     let best = null;
     let bestScore = Infinity;
     let count = 0;
@@ -128,7 +129,7 @@ export class Game {
       if (!c.alive) {
         continue;
       }
-      if (px < c.x - 5 || px > c.x + 4 || py < c.y - 11 || py > c.y + 2) {
+      if (px < c.x - 5 - reach || px > c.x + 4 + reach || py < c.y - 11 - reach || py > c.y + 2 + reach) {
         continue;
       }
       count++;
