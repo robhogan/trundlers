@@ -32,6 +32,8 @@ class App {
     this.settings = load(SETTINGS_KEY, {music: true, sound: true, rating: 0});
     this.progress = load(PROGRESS_KEY, {best: {}});
     this.unlockAll = new URLSearchParams(location.search).has('all');
+    // Levels whose hint was revealed this visit.
+    this.hintsShown = new Set();
     this.importFromUrl();
     this.audio = new Audio(this.settings);
     this.sprites = buildSprites();

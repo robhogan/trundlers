@@ -281,11 +281,27 @@ export class BriefScreen extends MenuScreen {
     this.def = RATINGS[rating].levels[index];
     const g = new Game(this.def);
     this.preview = levelPreview(g, app.sprites);
+    const pw = this.preview.width;
+    const ph = this.preview.height;
+    this.previewH = Math.min(64, Math.round((ph * 304) / pw));
+    // The stats take four rows under the preview, and the hint goes below them.
+    this.hintY = 40 + this.previewH + 8 + 40;
     this.buttons = [
       new Button('BACK', 80, 182, () => app.go(new SelectScreen(app)), {w: 70}),
       new Button("LET'S GO!", 240, 182, () => this.start(), {w: 90}),
     ];
+    // The hint gives the trick away, so it waits until asked for.
+    if (this.def.hint && !app.hintsShown.has(this.def.id)) {
+      this.hintButton = new Button('SHOW HINT', SCREEN_W / 2, this.hintY + 1, () => this.showHint(), {w: 80, key: 'h'});
+      this.buttons.push(this.hintButton);
+    }
     this.focus = 1;
+  }
+
+  showHint() {
+    this.app.hintsShown.add(this.def.id);
+    this.buttons = this.buttons.filter(b => b !== this.hintButton);
+    this.hintButton = null;
   }
 
   start() {
@@ -316,10 +332,8 @@ export class BriefScreen extends MenuScreen {
     const scale = textWidth(d.name, {scale: 2}) <= 300 ? 2 : 1;
     drawText(ctx, d.name, SCREEN_W / 2, 18, '#ffd34a', {align: 'center', scale, shadow: '#000'});
 
-    const pw = this.preview.width;
-    const ph = this.preview.height;
     const sw = 304;
-    const sh = Math.min(64, Math.round((ph * sw) / pw));
+    const sh = this.previewH;
     const sx = (SCREEN_W - sw) / 2;
     ctx.fillStyle = '#000';
     ctx.fillRect(sx - 1, 39, sw + 2, sh + 2);
@@ -339,7 +353,9 @@ export class BriefScreen extends MenuScreen {
       drawText(ctx, v, 162, y, '#f4ead0');
       y += 10;
     }
-    if (d.hint) {
+    if (this.hintButton) {
+      y += 15;
+    } else if (d.hint) {
       for (const line of wrap(d.hint, 290)) {
         drawText(ctx, line, SCREEN_W / 2, y + 2, '#7be05f', {align: 'center'});
         y += 9;
