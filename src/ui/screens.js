@@ -197,12 +197,12 @@ export class SelectScreen extends MenuScreen {
     const app = this.app;
     this.buttons = [];
     RATINGS.forEach((r, i) => {
-      const b = new Button(r.name.toUpperCase(), 6 + i * 78, 22, () => {
+      const b = new Button(r.name.toUpperCase(), 6 + i * 62, 22, () => {
         this.rating = i;
         app.settings.rating = i;
         app.saveSettings();
         this.build();
-      }, {w: 74, align: 'left'});
+      }, {w: 58, align: 'left'});
       b.tab = i;
       this.buttons.push(b);
     });

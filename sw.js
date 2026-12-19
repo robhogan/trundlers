@@ -25,6 +25,7 @@ const FILES = [
   'src/levels/breezy.js',
   'src/levels/gnarly.js',
   'src/levels/havoc.js',
+  'src/levels/quest.js',
   'src/levels/index.js',
   'src/levels/knotty.js',
   'src/render/font.js',

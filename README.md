@@ -15,7 +15,7 @@ There are eight jobs: Climber, Glider, Popper, Stopper, Builder, Tunneler, Delve
 - Arrow keys, `A` and `D`, the screen edges, a right-drag, a finger drag or the mini map scroll the view.
 - `Esc` opens the menu to restart or give up.
 
-There are 32 levels across four ratings: Breezy, Knotty, Gnarly and Havoc. Clearing a level unlocks the next in its rating. Progress is saved in the browser. Add `?all` to the URL to unlock every level.
+There are 40 levels across five ratings: Breezy, Knotty, Gnarly, Havoc and Quest. Quest levels are long journeys, each needing most of the eight jobs. Clearing a level unlocks the next in its rating, and the first level of every rating is open from the start. Progress is saved in the browser. Add `?all` to the URL to unlock every level.
 
 ## Development
 
