@@ -99,6 +99,7 @@ export class TitleScreen extends MenuScreen {
       new Button(() => `MUSIC: ${s.music ? 'ON' : 'OFF'}`, cx, 108, () => app.toggle('music'), {w: 96, key: 'm'}),
       new Button(() => `SOUND: ${s.sound ? 'ON' : 'OFF'}`, cx, 124, () => app.toggle('sound'), {w: 96, key: 's'}),
       new Button('FULL SCREEN', cx, 140, () => app.fullscreen(), {w: 96, key: 'f'}),
+      new Button('MOVE PROGRESS', cx, 156, () => app.go(new ProgressScreen(app)), {w: 96, key: 'v'}),
     ];
     this.focus = 0;
     app.audio.playSong(TITLE_SONG);
@@ -831,6 +832,108 @@ export class ResultScreen extends MenuScreen {
 // #region Help
 
 const HELP_PAGES = 3;
+
+// #region Move progress
+
+// Copies progress out as a code, or loads one in, so a player can carry their
+// progress to another device or to a fork of the game on another site.
+export class ProgressScreen extends MenuScreen {
+  constructor(app) {
+    super(app);
+    this.message = '';
+    this.pending = null;
+    const cx = SCREEN_W / 2;
+    this.buttons = [
+      new Button('COPY MY CODE', cx, 112, () => this.copy(), {w: 110, key: 'c'}),
+      new Button('LOAD A CODE', cx, 128, () => this.load(), {w: 110, key: 'l'}),
+      new Button('BACK', cx, 184, () => app.go(new TitleScreen(app)), {w: 70}),
+    ];
+    this.focus = 0;
+  }
+
+  // The clipboard and dialogs need a user activation, which a touch only grants
+  // when the finger lifts, so buttons here act on release.
+  pointerDown(p) {
+    this.pending = this.buttons.find(b => b.hit(p)) ?? null;
+    return this.pending != null;
+  }
+
+  pointerUp(p) {
+    const b = this.pending;
+    this.pending = null;
+    if (b != null && b.hit(p)) {
+      this.app.audio.play('select');
+      b.action();
+    }
+  }
+
+  copy() {
+    const code = this.app.progressCode();
+    const done = () => {
+      this.message = 'Copied! Now open the other game and choose LOAD A CODE.';
+    };
+    const fallback = () => {
+      globalThis.prompt?.('Copy this code:', code);
+      done();
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(done, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  load() {
+    const text = globalThis.prompt?.('Paste a progress code:');
+    if (text == null || text.trim() === '') {
+      return;
+    }
+    const improved = this.app.loadProgressCode(text);
+    if (improved == null) {
+      this.message = "That code didn't work. Try copying it again.";
+    } else if (improved === 0) {
+      this.message = 'Nothing new in that code: you were already there.';
+    } else {
+      this.message = `Done! ${improved} level${improved === 1 ? '' : 's'} updated.`;
+    }
+  }
+
+  key(k) {
+    if (k === 'Escape') {
+      this.app.go(new TitleScreen(this.app));
+    } else {
+      super.key(k);
+    }
+  }
+
+  update() {}
+
+  draw(ctx) {
+    drawBackdrop(ctx, this.app.frame);
+    const cx = SCREEN_W / 2;
+    drawText(ctx, 'MOVE PROGRESS', cx, 8, '#ffd34a', {align: 'center', scale: 2, shadow: '#000'});
+    const text = [
+      'Your progress lives on this device. To carry it to another device, or to another copy of Trundlers, copy your code here.',
+      '',
+      'Then open the other game, come to this screen, and load the code. You keep your best result on every level.',
+    ];
+    let y = 34;
+    for (const para of text) {
+      for (const line of para === '' ? [''] : wrap(para, 280)) {
+        drawText(ctx, line, 20, y, '#f4ead0', {shadow: '#000'});
+        y += 9;
+      }
+    }
+    this.drawButtons(ctx);
+    if (this.message) {
+      for (const [i, line] of wrap(this.message, 280).entries()) {
+        drawText(ctx, line, cx, 150 + i * 9, '#9fe07a', {align: 'center', shadow: '#000'});
+      }
+    }
+  }
+}
+
+// #endregion
 
 export class HelpScreen extends MenuScreen {
   constructor(app) {

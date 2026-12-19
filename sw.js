@@ -13,6 +13,7 @@ const FILES = [
   'icon-maskable.png',
   'apple-touch-icon.png',
   'src/main.js',
+  'src/progress-code.js',
   'src/audio/audio.js',
   'src/audio/songs.js',
   'src/engine/constants.js',

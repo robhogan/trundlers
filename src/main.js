@@ -3,6 +3,7 @@ import {buildSprites} from './render/sprites.js';
 import {Audio} from './audio/audio.js';
 import {RATINGS} from './levels/index.js';
 import {TitleScreen, ResultScreen, BriefScreen} from './ui/screens.js';
+import {encodeProgress, decodeProgress, mergeProgress} from './progress-code.js';
 
 const SETTINGS_KEY = 'trundlers.settings';
 const PROGRESS_KEY = 'trundlers.progress';
@@ -31,6 +32,7 @@ class App {
     this.settings = load(SETTINGS_KEY, {music: true, sound: true, rating: 0});
     this.progress = load(PROGRESS_KEY, {best: {}});
     this.unlockAll = new URLSearchParams(location.search).has('all');
+    this.importFromUrl();
     this.audio = new Audio(this.settings);
     this.sprites = buildSprites();
     this.mouse = {x: 0, y: 0, inside: false, touch: false};
@@ -81,6 +83,29 @@ class App {
     }
     if (name === 'music' || name === 'sound') {
       this.audio.applySession();
+    }
+  }
+
+  progressCode() {
+    return encodeProgress(this.progress);
+  }
+
+  // Returns how many levels improved, or null if `text` holds no intact code.
+  loadProgressCode(text) {
+    const best = decodeProgress(text);
+    if (best == null) {
+      return null;
+    }
+    const improved = mergeProgress(this.progress, best);
+    save(PROGRESS_KEY, this.progress);
+    return improved;
+  }
+
+  // A link ending in `#progress=<code>` loads that code, then drops it from the address.
+  importFromUrl() {
+    if (location.hash.startsWith('#progress=')) {
+      this.loadProgressCode(decodeURIComponent(location.hash));
+      history.replaceState(null, '', location.pathname + location.search);
     }
   }
 
